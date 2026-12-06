@@ -366,9 +366,10 @@ M2_gls <- gls(mod_formula, data = fly, weights = varFixed(~ thorax))
 AIC(M1_gls, M2_gls)
 ```
 
-## Что есть в summary от модели?
-
-```{r highlight.output=c(4:5, 11, 24)}
+## Что есть в summary от модели? {.smaller}
+::: {style="height: 500px; overflow-y: scroll;"}
+```{r}
+#| code-line-numbers: false
 summary(M2_gls)
 ```
 

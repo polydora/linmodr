@@ -1,0 +1,433 @@
+---
+title: "Бутстреп"
+subtitle: "Линейные модели..."
+author: Вадим\ Хайтов, Валентина\ Домашкина,  Анастасия\ Лянгузова, Наталья\ Арбузова, Юта\ Тамберг, Марина\ Варфоломеева
+institute: "Кафедра Зоологии беспозвоночных, СПбГУ"
+format:
+  revealjs:
+    width: 1600
+    height: 1080
+    code-block-height: 700px
+    embed-resources: true
+    self-contained-math: true 
+    slide-number: true
+    code-line-numbers: true
+    incremental: false
+    title-slide-attributes:
+      data-background-color: "#7ea9b9"
+      data-state: "inverse"
+    df-print: default
+    logo: assets/Linmod_logo.gif
+    theme: default
+    css:
+      - assets/my_styles_2026.css
+execute:
+  cache: false
+  echo: true
+---
+
+
+```{r setup, include = FALSE, cache = FALSE, purl = FALSE, fig.showtext = TRUE}
+#| echo: false
+library(knitr)
+options(knitr.kable.NA = '')
+```
+
+```{r libs, include=FALSE, warning=FALSE}
+#| echo: false
+library(ggplot2)
+library(tidyverse)
+library(cowplot)
+library(knitr)
+library(scales)
+library(knitr)
+library(gridExtra)
+
+options(width = 70, scipen = 6, digits = 3)
+
+```
+
+
+
+## Бутстреп: основная идея
+
+::: {.columns}
+::: {.column width="50%"}
+
+- Проблема: у нас есть одна выборка, но мы хотим знать, насколько статистика «гуляет» от выборки к выборке.
+
+- Идея бутстрепа: имитировать новые выборки, многократно пересэмплируя с возвращением из имеющихся данных.
+
+- Ключ: ресамплинг с повторами `sample(x, size = n, replace = TRUE)` — «вытянул и вернул обратно».
+
+- Одни наблюдения повторяются в новой выборке, другие не попадают — как будто природа заново провела эксперимент.
+:::
+
+::: {.column width="50%"}
+
+![Bradley Efron](images/Bradley_Efron_National_Medal_of_Science_2007_(cropped).jpg)
+
+![Pulling oneself up by one's bootstraps](images/munchausen-pigtails.jpg)
+
+:::
+:::
+
+
+
+## Ресэмплинг с повторениями
+
+```{r}
+#| echo: true
+set.seed(42)
+
+x <- c("A", "B", "C", "D", "E")   # n = 5
+x_boot <- sample(x, size = 5, replace = TRUE)
+x_boot
+```
+
+
+```{r}
+x_boot <- sample(x, size = 5, replace = TRUE)
+x_boot
+
+```
+
+
+```{r}
+x_boot <- sample(x, size = 5, replace = TRUE)
+x_boot
+
+```
+
+::: {.fragment}
+replace = TRUE означает «вытянул и вернул обратно». Поэтому элементы могут повторяться — именно это позволяет бутстрепу имитировать новые независимые выборки из имеющихся данных.
+:::
+
+
+## Бутстреп доверительного интервала для среднего значения
+
+```{r}
+#| echo: true
+set.seed(123)
+
+x <- c(12, 15, 18, 22, 25, 9, 30, 14, 20, 17) #эмпирическая выборка
+
+n <- length(x) 
+
+mean_obs <- mean(x)
+
+cat("Выборочное среднее:", mean_obs)
+```
+
+## Бутстреп доверительного интервала для среднего значения: цикл ресамплинга
+
+```{r}
+#| echo: true
+B <- 10000
+boot_means <- numeric(B)
+
+for (i in 1:B) {
+  # sample() с replace = TRUE — ключевая идея бутстрепа!
+  x_boot <- sample(x, size = n, replace = TRUE)
+  boot_means[i] <- mean(x_boot)
+}
+```
+
+
+## Бутстреп доверительного интервала для среднего значения: распределение средних в бутстреп-выборках 
+
+```{r}
+#| echo: false
+#| fig-width: 12
+#| fig-height: 6
+hist(boot_means, breaks = 40, col = "steelblue",
+     main = "Бутстреп-распределение среднего",
+     xlab = "Средние в бутстреп-выборках")
+abline(v = mean_obs, col = "red", lwd = 2)      # наблюдённое среднее
+abline(v = quantile(boot_means, c(0.025, 0.975)),
+       col = "darkgreen", lty = 2, lwd = 2)      # границы 95% ДИ
+```
+
+. . .
+
+**Вопрос:** Как называется стандартное отклонение распределения средних значений?
+
+## Бутстреп доверительного интервала для среднего значения: результаты {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+
+**Стандартная ошибка и доверительный интервал из бутстрепа**
+```{r}
+#| echo: true
+cat("Бутстреп-стандартная ошибка:", sd(boot_means))
+
+cat("95% бутстреп-доверительный интервал:",
+    quantile(boot_means, c(0.025, 0.975)))
+
+```
+
+
+:::
+
+::: {.column width="50%"}
+
+**Теоретические значения из модели нормального распределения**
+
+```{r}
+SE_teor <- sd(x) / sqrt(n)
+
+cat("Теоретическая SE:", SE_teor)
+
+```
+
+
+```{r}
+#квантиль t-распределения
+t_cr <- qt(p = 0.975, df = n-1)
+
+#Верхняя граница доверительного интервала 
+CI_up <- mean_obs + t_cr*SE_teor
+
+#Нижняя граница доверительного интервала 
+CI_low <- mean_obs - t_cr*SE_teor
+
+cat("95% доверительный интервал модели нормального распределения:", round(c(CI_low, CI_up), 1))
+
+```
+
+
+:::
+:::
+
+
+
+
+Для среднего бутстреп оценка SE  почти совпадает с теоретической оценкой  $SE =\frac{sd}{\sqrt(n)}$ — метод работает.
+
+
+## Построение доверительного "коридора" для линии регрессии
+
+
+В регрессии нас интересует не одна статистика, а линия $\hat{y} = \hat{\beta}_0 + \hat{\beta}_1 x$
+
+Значит, бутстреп должен дать не интервал, а доверительный коридор вокруг линии.
+
+**Две стратегии:**
+
+*Непараметрический бутстреп* — ресамплинг строк ($x$, $y$) с возвращением;
+
+*Параметрический бутстреп* — генерируем новые $y$ из подогнанной модели.
+
+
+## Сгенерируем данные
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+```{r}
+#| echo: true
+set.seed(123)
+n <- 100
+
+x <- runif(n, min = 0, max = 10)
+epsilon <- rnorm(n, mean = 0, sd = 50)   # много шума
+y <- 10 + 10 * x + epsilon
+
+df <- data.frame(x = x, y = y)
+
+head(df)
+
+```
+
+:::
+
+::: {.column width="50%"}
+
+```{r}
+Pl_data <-
+df |> 
+ggplot(aes(x, y)) +
+geom_point()
+
+Pl_data
+
+```
+
+:::
+
+:::
+
+## Подгоняем модель
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+```{r}
+#| echo: true
+fit_obs   <- lm(y ~ x, data = df)
+b0_hat    <- coef(fit_obs)[1]
+b1_hat    <- coef(fit_obs)[2]
+
+sigma_hat <- summary(fit_obs)$sigma
+
+cat("b0 =", b0_hat)
+cat("b1 =", b1_hat)
+cat("sigma =", sigma_hat)
+```
+
+`sigma_hat` - оценка SD остатков. Именно она описывает *неопределённость* модели в параметрическом бутстрепе.
+:::
+
+::: {.column width="50%"}
+
+```{r}
+Pl_data +
+geom_abline(slope = b1_hat, intercept = b0_hat, color = "blue")
+
+```
+
+Подберем доверительный коридор с помощью параметрического бутстрепа 
+
+:::
+
+:::
+
+## Создаем линейку значений предиктора
+
+```{r}
+#| echo: true
+
+# линейк значений предиктора
+x_grid  <- seq(min(df$x), max(df$x), length.out = 50)
+newdata <- data.frame(x = x_grid)
+
+
+```
+
+```{r}
+#| echo: false
+
+Pl_data +
+  geom_abline(slope = b1_hat, intercept = b0_hat, color = "blue") +
+  geom_vline(xintercept = x_grid)
+```
+
+
+
+## Параметрический бутстреп: генерация данных и подгонка модели для симулированных данных
+```{r}
+#| echo: true
+
+B <- 1000 # количество циклов ресамплинга
+
+# линейк значений предиктора
+x_grid  <- seq(min(df$x), max(df$x), length.out = 50)
+newdata <- data.frame(x = x_grid)
+
+#Матрица-заготовка, куда мы будем складывать результаты 
+pred_boot <- matrix(NA, nrow = B, ncol = length(x_grid))
+
+# Цикл ресамплинга
+
+for (i in 1:B) {
+  # Генерируем симулированных y из модели с параметрами из модели
+  y_sim <- b0_hat + b1_hat * df$x + rnorm(n, mean = 0, sd = sigma_hat)
+
+  # Подгоняем регрессию на симулированных данных
+  fit_b <- lm(y_sim ~ df$x)
+
+  # Предсказания на линейке предиктора
+  pred_boot[i, ] <- coef(fit_b)[1] + coef(fit_b)[2] * x_grid
+}
+```
+
+## Результаты бутстрепа 
+
+Фрагмент заполненной матрицы с оценками предсказанных значений $y$ для каждого значения $x$ на линейке предикторов
+
+```{r}
+head(pred_boot[,1:10])
+```
+
+В этой матрице каждый из `r ncol(pred_boot)` столбцов - это `r B` значений предсказанных моделью  $\hat{y} = \hat{\beta}_0 + \hat{\beta}_1 x$   для каждой "зарубки" в линейке предиктора  
+
+
+## Получаем границы доверительного коридора
+
+
+```{r}
+#| echo: true
+
+# Получаем значения 0.025 и 0.975 квантили для каждой колонки матрицы бутстрепа 
+ci_low  <- apply(pred_boot, 2, quantile, probs = 0.025)
+ci_up   <- apply(pred_boot, 2, quantile, probs = 0.975)
+
+# Сводим все в датафрейм
+
+line_obs <- b0_hat + b1_hat * x_grid #Предсказанные значени y для всех зарубок предиктора
+
+df_corridor <- data.frame(
+  x      = x_grid,
+  fit    = line_obs,
+  ci_low = ci_low,
+  ci_up  = ci_up
+)
+```
+
+## Визуализация доверительного коридора
+
+
+```{r}
+#| echo: true
+library(ggplot2)
+
+df_corridor |>
+  ggplot(aes(x = x, y = fit)) +
+  geom_line(color = "blue", linewidth = 1) +
+  geom_point(data = df, aes(y = y)) +
+  geom_line(aes(y = ci_up), linetype = 2) +
+  geom_line(aes(y = ci_low), linetype = 2) ->
+Pl_bst_coridor
+
+Pl_bst_coridor
+```
+
+
+
+## Визуализация доверительного коридора
+
+Для сравненения нанесем доверительный коридор, полученный из теоретических оценок
+
+```{r}
+#| echo: true
+#| fig-width: 12
+#| fig-height: 6
+
+
+Pl_bst_coridor +
+  geom_smooth(data = df, aes(y = y),method = "lm", se = T)
+
+```
+
+## Кратко суть метода 
+
+Бутстреп применяется в очень разных областях (не только для построения доверительных интервалов).
+
+Суть метода — это имитация новых выборок из одной имеющейся: многократно проводим ресамплинг  с возвращением (непараметрический бутстреп) или симулируем данные, исходя из знаний о сути модели (параметрический бутстреп), и смотрим, насколько «гуляет» интересующая статистика.
+
+::: {.callout-important}
+## Важно
+
+- Не требует формул и предположений о распределении.
+- Работает для любой статистики — среднего, медианы, наклона регрессии, $R^2$, отношения коэффициентов, *LRT*.
+- Цена — компьютерное время (но оно стремительно дешевеет).
+- Никакой магии: метод честно показывает только то, что есть в данных.
+
+:::
+
+
+
+

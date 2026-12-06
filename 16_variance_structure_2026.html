@@ -1482,10 +1482,11 @@ M2_gls 11 889.7385</code></pre>
 </div>
 </div>
 </section>
-<section id="что-есть-в-summary-от-модели" class="slide level2">
+<section id="что-есть-в-summary-от-модели" class="slide level2 smaller">
 <h2>Что есть в summary от модели?</h2>
-<div class="cell" data-highlight.output="[4,5,11,24]">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode numberSource r number-lines code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href aria-label="1"></a><span class="fu">summary</span>(M2_gls)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div style="height: 500px; overflow-y: scroll;">
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(M2_gls)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Generalized least squares fit by REML
   Model: mod_formula 
@@ -1540,7 +1541,6 @@ Residual standard error: 11.68999
 Degrees of freedom: 124 total; 114 residual</code></pre>
 </div>
 </div>
-</section>
 <section id="что-есть-в-summary-от-модели-1" class="slide level2 smaller">
 <h2>Что есть в summary от модели?</h2>
 <p>Помимо информационных критериев и коэффициентов модели <code>summary</code> содержит корреляционную матрицу. Из неё можно извлечь значения дисперсии для параметров модели (лежат на главной диагонали), а также коэффициенты корреляции между параметрами. Последние можно использовать для оценки мультиколлинеарности.</p>
@@ -2066,6 +2066,8 @@ Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&
 <li><p>Pinheiro J, Bates D (2000) Mixed effects models in S and S-Plus. Springer-Verlag, New York, USA</p></li>
 </ul>
 
+</section>
+</div>
 </section>
     </div>
   <div class="quarto-auto-generated-content" style="display: none;">

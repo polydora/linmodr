@@ -53,36 +53,43 @@ options(knitr.kable.NA = '')
 
 ## Зависит ли продолжительность жизни самцов от их сексуальной активности?
 
-.pull-left[
+::: {.columns}
+::: {.column width="45%"}
 
 ![](images/fruit-flies-drosophila-red-eyes-450w-625417247.jpg)
 
-.tiny[
-from [Shutterstock](https://www.shutterstock.com/ru/image-photo/fruit-flies-drosophila-red-eyes-625417247)
-]
-]
+<p class="tiny">from <a href="https://www.shutterstock.com/ru/image-photo/fruit-flies-drosophila-red-eyes-625417247">Shutterstock</a></p>
 
-.pull-right[
-Вопрос исследования:
+:::
+::: {.column width="55%"}
+
+**Вопрос исследования:**  
 Зависит ли продолжительность жизни самца от его половой активности?
 
-__Зависимая переменная:__
+**Зависимая переменная:**
 - `longevity` — Продолжительность жизни самца (количество дней);
 
-__Предикторы:__
+**Предикторы:**
 - `activity` — дискретный фактор, характеризующий условия активности самцов;
 - `thorax` — длина груди, непрерывная величина (мм).
-]
+
+:::
+:::
 
 ## Дизайн эксперимента
 
-.pull-left[
-![](images/Fly_experiment_design.png)
-]
+::: {.columns}
+::: {.column width="50%"}
 
-.pull-right[
+![](images/Fly_experiment_design.png)
+
+:::
+::: {.column width="50%"}
+
 В фокусе исследования переменная `activity`, однако известно, что крупные самцы живут дольше мелких. В качестве ковариаты взят размер самца `thorax`.
-]
+
+:::
+:::
 
 ## Читаем данные
 
@@ -161,9 +168,11 @@ ggplot(M1_diagn, aes(x = .fitted, y = .stdresid)) + geom_point() +
 
 Мы не можем доверять результатам оценки, так как присутствуют явные признаки гетероскедастичности.
 
-## Чем опасна гетероскедастичность
+## Чем опасна гетероскедастичность {.smaller}
 
-.pull-left-60[
+::: {.columns}
+::: {.column width="60%"}
+
 Возьмем 1000 выборок из этих совокупностей по 10 наблюдений и построим много линейных моделей
 
 ```{r}
@@ -192,9 +201,10 @@ for(i in 1:1000){
   p_values$p_heter[i] <- summary(M_heter)$coefficients[2, 4]
 }
 ```
-]
 
-.pull-right-40[
+:::
+::: {.column width="40%"}
+
 - Нет гетероскедастичности и нет связи между $y$ и $x$ (справедлива $H_0$), частота ошибок составляет.
 
 ```{r}
@@ -206,7 +216,9 @@ mean(p_values$p_no_heter < 0.05)
 ```{r}
 mean(p_values$p_heter < 0.05)
 ```
-]
+
+:::
+:::
 
 ## "Эволюция" регрессии {.center .inverse}
 
@@ -274,26 +286,34 @@ $\LARGE{f} \small(VC)$ — функция, вводящая поправку, с
 В зависимости от формы функции $\LARGE{f} \small(VC)$ мы получим разную структуру дисперсии в модели.
 
 ## Generalized Least Squares {.center .inverse}
-
 ## Обобщенный метод наименьших квадратов (Generalized Least Squares)
 
-.pull-left[
+::: {.columns}
+::: {.column width="50%"}
+
 ### Обычный метод наименьших квадратов (OLS):
 
-Ищем вектор $\textbf{b}$, при котором $\Sigma \textbf e^2 = min$. Т.е. все остатки равнозначны.
-]
+Ищем вектор $\mathbf{b}$, при котором $\sum e_i^2 = \min$.  
+Т.е. все остатки равнозначны.
 
-.pull-right[
+:::
+::: {.column width="50%"}
+
 ### Обобщённый метод наименьших квадратов (GLS):
 
-Ищем вектор $\textbf{b}$, при котором $\Sigma (\textbf e' \times\textbf W) = min$. Матрица $\textbf W$ — весовая матрица.
+Ищем вектор $\mathbf{b}$, при котором $\mathbf{e}' \mathbf{W} \mathbf{e} = \min$.  
+Матрица $\mathbf{W}$ — весовая матрица.
 
 Функция `gls` из пакета `nlme`. Если есть случайные факторы — `lme`.
-]
 
-.center[
-Если $\textbf W = \textbf I$, то GLS = OLS.
-]
+:::
+:::
+
+::: {.center}
+
+Если $\mathbf{W} = \mathbf{I}$, то GLS = OLS.
+
+:::
 
 ## GLS модель и ее диагностика
 
@@ -352,13 +372,16 @@ AIC(M1_gls, M2_gls)
 summary(M2_gls)
 ```
 
-## Что есть в summary от модели?
+## Что есть в summary от модели? {.smaller}
 
 Помимо информационных критериев и коэффициентов модели `summary` содержит корреляционную матрицу. Из неё можно извлечь значения дисперсии для параметров модели (лежат на главной диагонали), а также коэффициенты корреляции между параметрами. Последние можно использовать для оценки мультиколлинеарности.
 
 ```{r}
-cov2cor(vcov(M2_gls)) # получаем те же значения, что в выводе summary от модели
+# Считаем матрицу и оставляем только первые 5 строк и столбцов для компактности
+cor_matrix <- cov2cor(vcov(M2_gls))
+cor_matrix[1:5, 1:5]
 ```
+
 
 ## Степенная зависимость дисперсии от ковариаты: varPower()
 
@@ -602,33 +625,35 @@ ggplot(new_data, aes(x = thorax, y = fitted, color = activity)) +
 
 ## Моделирование структуры дисперсии при наличии случайных факторов {.center .inverse}
 
-## Рост крыс при разной диете
+## Рост крыс при разной диете {.smaller}
 
-.pull-left[
+::: {.columns}
+::: {.column width="55%"}
+
 ```{r}
 data("BodyWeight")
 bw <- as.data.frame(BodyWeight)
 head(bw, 14)
 ```
-]
 
-.pull-right[
+:::
+::: {.column width="45%"}
+
 Три группы крыс содержали при разных условиях кормления 64 дня. Каждую крысу взвешивали с определённой периодичностью.
 
 Всего было изучено `r length(unique(bw$Rat))` особей.
 
-Задача:
+**Задача:**
 
 Построить модель, отвечающую на вопрос: изменяется ли характер роста крыс в зависимости от типа диеты?
 
-.tiny[
-пример из книги Pinheiro and Bates, 2000
-]
-
-.tiny[
+<p class="tiny">
+пример из книги Pinheiro and Bates, 2000<br>
 оригинальное исследование Hand and Crowder, 1996
-]
-]
+</p>
+
+:::
+:::
 
 ## Решение: Неправильная модель
 
@@ -768,4 +793,3 @@ ggplot(MyData, aes(x = Time, y = Predicted,  color = Diet)) +
 + Zuur, A.F. et al. 2009. Mixed effects models and extensions in ecology with R. - Statistics for biology and health. Springer, New York, NY.
 
 + Pinheiro J, Bates D (2000) Mixed effects models in S and S-Plus. Springer-Verlag, New York, USA
-```

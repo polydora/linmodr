@@ -22,7 +22,7 @@ format:
     css:
       - assets/my_styles_2026.css
 execute:
-  cache: false
+  cache: true
   echo: true
 ---
 
@@ -65,9 +65,13 @@ options(width = 70, scipen = 6, digits = 3)
 
 ::: {.column width="50%"}
 
-![Bradley Efron](images/Bradley_Efron_National_Medal_of_Science_2007_(cropped).jpg)
 
-![Pulling oneself up by one's bootstraps](images/munchausen-pigtails.jpg)
+<div style="text-align: center;">
+![Bradley Efron](images/Bradley_Efron_National_Medal_of_Science_2007_(cropped).jpg){fig-align="center" width="300"}
+
+![Pulling oneself up by one's bootstraps](images/Munchausen_bootstrap.png){fig-align="center" width="380"}
+</div>
+
 
 :::
 :::
@@ -81,6 +85,7 @@ options(width = 70, scipen = 6, digits = 3)
 set.seed(42)
 
 x <- c("A", "B", "C", "D", "E")   # n = 5
+
 x_boot <- sample(x, size = 5, replace = TRUE)
 x_boot
 ```
@@ -100,7 +105,7 @@ x_boot
 ```
 
 ::: {.fragment}
-replace = TRUE означает «вытянул и вернул обратно». Поэтому элементы могут повторяться — именно это позволяет бутстрепу имитировать новые независимые выборки из имеющихся данных.
+`replace = TRUE` означает «вытянул и вернул обратно». Поэтому элементы могут повторяться — именно это позволяет бутстрепу имитировать новые независимые выборки из имеющихся данных.
 :::
 
 
@@ -246,6 +251,9 @@ head(df)
 ::: {.column width="50%"}
 
 ```{r}
+#| out-height: "200%"     # ← вот это растягивает картинку на слайде
+#| out-width: "auto"
+
 Pl_data <-
 df |> 
 ggplot(aes(x, y)) +
@@ -300,7 +308,7 @@ geom_abline(slope = b1_hat, intercept = b0_hat, color = "blue")
 ```{r}
 #| echo: true
 
-# линейк значений предиктора
+# линейка значений предиктора
 x_grid  <- seq(min(df$x), max(df$x), length.out = 50)
 newdata <- data.frame(x = x_grid)
 
@@ -315,7 +323,7 @@ Pl_data +
   geom_vline(xintercept = x_grid)
 ```
 
-
+Мы сделали `r length(x_grid)` "зарубок" на шкале предиктора
 
 ## Параметрический бутстреп: генерация данных и подгонка модели для симулированных данных
 ```{r}
@@ -333,7 +341,7 @@ pred_boot <- matrix(NA, nrow = B, ncol = length(x_grid))
 # Цикл ресамплинга
 
 for (i in 1:B) {
-  # Генерируем симулированных y из модели с параметрами из модели
+  # Генерируем симулированные y из нормальных распределений с параметрами из модели
   y_sim <- b0_hat + b1_hat * df$x + rnorm(n, mean = 0, sd = sigma_hat)
 
   # Подгоняем регрессию на симулированных данных
@@ -399,7 +407,7 @@ Pl_bst_coridor
 
 ## Визуализация доверительного коридора
 
-Для сравненения нанесем доверительный коридор, полученный из теоретических оценок
+Для сравнения нанесем доверительный коридор, полученный из теоретических оценок
 
 ```{r}
 #| echo: true
@@ -412,7 +420,10 @@ Pl_bst_coridor +
 
 ```
 
-## Кратко суть метода 
+
+
+
+## Итого, кратко суть метода 
 
 Бутстреп применяется в очень разных областях (не только для построения доверительных интервалов).
 

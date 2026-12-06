@@ -297,11 +297,13 @@ install.packages(c("lme4", "pbkrtest"))
 ```{r eval=FALSE}
 install.packages("faraway")
 ```
-<!-- - Презентация: [16_variance_structure.html](16_variance_structure.html) -->
-<!-- - Код: [16_variance_structure_code.R](16_variance_structure_code.R)
+<!-- - Презентация: [16_variance_structure.html](16_variance_structure.html) --> - Код: [16_variance_structure_code.R](16_variance_structure_code.R)
 - Код: [16_variance_structure_code_practice.R](16_variance_structure_code_practice.R)
 - Данные:
-    + [mussel_juv_ad.csv](data/mussel_juv_ad.csv) -->
+    + [mussel_juv_ad.csv](data/mussel_juv_ad.csv) 
+
+- Презентация: [Бутстреп](16_Bootstrap_2026.html)
+- Применение бутстрепа для построения доверительного интервала: [Код](16_bootstrap_CI_for_final_fly_model.R)
 
 
 

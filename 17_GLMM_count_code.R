@@ -41,34 +41,16 @@ sum(!complete.cases(Owls))
 
 
 # ## Есть ли выбросы?
-library(ggplot2);
+library(ggplot2)
 
-Pl_NCalls <-
-ggplot(Owls, aes(x = NCalls, y = 1:nrow(Owls))) +
-  geom_point()
-
-names(Owls)
-
-Pl_ArrivalTime <-
-  ggplot(Owls, aes(x = ArrivalTime, y = 1:nrow(Owls))) +
-  geom_point()
-
-
-Pl_BroodSize <-
-  ggplot(Owls, aes(x = BroodSize, y = 1:nrow(Owls))) +
-  geom_point()
-
-
-library(cowplot);
+library(cowplot)
 
 theme_set(theme_bw())
 
-plot_grid(Pl_NCalls, Pl_ArrivalTime, Pl_BroodSize)
+plot_grid(Pl_NCalls, Pl_ArrivalTime)
 
 gg_dot <- ggplot(Owls, aes(y = 1:nrow(Owls))) +
   geom_point(colour = "steelblue")
-
-length(unique(Owls$Nest))
 
 plot_grid(gg_dot + aes(x = NCalls),
           gg_dot + aes(x = ArrivalTime), nrow = 1)
@@ -79,10 +61,6 @@ ggplot(Owls, aes(x = Nest, y = NCalls)) + geom_boxplot() +
 
 # ## Сколько наблюдений в каждом гнезде?
 table(Owls$Nest)
-
-Owls$BroodSize
-
-gg_dot + aes(x= BroodSize)
 
 
 # ## Отклик --- счетная переменная
@@ -146,12 +124,7 @@ summary(M1)
 Owls$ArrivalTime_std <- (Owls$ArrivalTime - mean(Owls$ArrivalTime)) /  sd(Owls$ArrivalTime)
 
 mean(Owls$ArrivalTime_std)
-
 sd(Owls$ArrivalTime_std)
-
-
-Owls$ArrivalTime_std <- scale(Owls$ArrivalTime)
-
 
 M1 <- glmer(NCalls ~ SexParent * FoodTreatment +
               SexParent * ArrivalTime_std +
@@ -172,22 +145,10 @@ M1 <- glmer(NCalls ~ SexParent * FoodTreatment +
 # распределению, можно его использовать для проверки статистической значимости
 # отклонений.
 
-sum(residuals(M1, type = "pearson"))
-
-R_sum <- sum(residuals(M1, type = "pearson")^2)
+# Вручную
 
 
-p <- length(fixef(M1)) + 1
-
-N <- nrow(Owls)
-
-df <- N - p
-
-R_sum/df
-
-pchisq(R_sum, df = df, lower.tail = FALSE)
-
-
+# С помощью overdisp_fun()
 overdisp_fun <- function(model) {
   rdf <- df.residual(model)  # Число степеней свободы N - p
   if (any(class(model) == 'negbin')) rdf <- rdf - 1 ## учитываем k в NegBin GLMM
@@ -200,7 +161,7 @@ overdisp_fun <- function(model) {
 
 overdisp_fun(M1)
 
-
+# Еще один вариант
 library(performance)
 check_overdispersion(M1)
 
@@ -212,8 +173,6 @@ M1_diag <- data.frame(Owls,
                       .fitted = predict(M1, type = "response"),
                       .pears_resid = residuals(M1, type = "pearson"))
 
-fortify.merMod(M1)
-
 
 
 gg_resid <- ggplot(M1_diag, aes(x = .fitted, y = .pears_resid,
@@ -221,7 +180,7 @@ gg_resid <- ggplot(M1_diag, aes(x = .fitted, y = .pears_resid,
   geom_point() +
   facet_grid(SexParent ~ FoodTreatment)
 
-gg_resid + geom_smooth() + geom_hline(yintercept = 0)
+gg_resid + geom_hline(yintercept = 0)
 
 
 # ## Есть ли еще какие-то паттерны в остатках?
@@ -229,7 +188,7 @@ gg_resid %+% aes(x = ArrivalTime) + geom_smooth(method = "loess")+
   geom_hline(yintercept = 0)
 
 
-# ## Проверяем, есть ли нелинейный паттерн в остатках {.smaller .columns-2}
+# ## Проверяем, есть ли нелинейный паттерн в остатках
 
 library(mgcv)
 
@@ -263,6 +222,10 @@ bind_rows(fixef(M2), fixef(M2.1))
 # - на избыточность дисперсии
 # - наличие паттернов в остатках
 # - нелинейность паттернов в остатках
+
+# Сначала ручками
+
+
 
 overdisp_fun(M2)
 
@@ -307,17 +270,6 @@ summary(M2)
 
 drop1(M2, test = "Chi")
 
-M3 <- update(M2, .~.-SexParent:ArrivalTime_std)
-
-drop1(M3, test = "Chi")
-
-
-M4 <- update(M3, .~.-SexParent:FoodTreatment)
-
-drop1(M4, test = "Chi")
-
-M5 <- update(M4, .~.-SexParent)
-drop1(M5, test = "Chi")
 
 
 # ## Модель изменилась. Нужно повторить диагностику
@@ -409,116 +361,4 @@ ggplot() +
   geom_ribbon(data = NewData, aes(x = ArrivalTime,  ymax = upr,  ymin = lwr), alpha = 0.3) +
   geom_line(data = NewData,  aes(x = ArrivalTime, y = fit_mu, group = FoodTreatment)) +
   facet_wrap(~ FoodTreatment)
-
-
-### GAM
-
-set.seed(12345)
-x <- seq(0, pi * 2, 0.1)
-sin_x <- sin(x)
-
-qplot(x, y = sin_x)
-
-
-y <- sin_x + rnorm(n = length(x), mean = 0, sd = sd(sin_x / 2))
-
-
-df <- data.frame(x, y)
-
-df$mu <- sin_x
-
-ggplot(df, aes(x, y))+
-  geom_point() +
-  geom_smooth(method = "lm")
-
-
-Pl_init <-
-  ggplot(df, aes(x, y))+
-  geom_point() +
-  geom_line(aes(y = mu), color = "blue")
-
-
-Pl_init +
-  geom_smooth()
-
-
-
-Pl_init +
-  geom_smooth(method = "gam")
-
-
-##### Вписываем сплайны
-
-model_matrix <- predict(Mod, type = "lpmatrix")
-predicted <- model_matrix %*% coef(Mod)
-
-# Создаем датафрейм для ggplot
-plot_data <- data.frame(
-  x = df$x,
-  y = df$y,
-  predicted = as.numeric(predicted)
-)
-
-# Создаем датафрейм для сплайнов (исключаем intercept)
-spline_data <- as.data.frame(model_matrix[, -1])  # исключаем первый столбец (intercept)
-spline_data$x <- df$x
-spline_data_long <- spline_data %>%
-  pivot_longer(cols = -x, names_to = "spline", values_to = "value")
-
-# Строим график
-Pl1 <-
-  ggplot(plot_data, aes(x = x)) +
-  # Исходные данные
-  geom_point(aes(y = y), alpha = 0.7) +
-  # Множество подобранных сплайнов
-  geom_line(data = spline_data_long[spline_data_long$spline %in% c("s(x).1", "s(x).2"),  ],
-            aes(y = value, group = spline, color = spline),
-            linetype = 2) +
-  # Итоговая сглаживающая функция
-  geom_line(aes(y = predicted), color = "red", linewidth = 1.2) +
-  labs(title = "Сглаживающие сплайны \n(только два первых сплайна)",
-       x = "x", y = "y")
-
-
-Pl2 <-
-  ggplot(plot_data, aes(x = x)) +
-  # Исходные данные
-  geom_point(aes(y = y), alpha = 0.7) +
-  # Множество подобранных сплайнов
-  geom_line(data = spline_data_long,
-            aes(y = value, group = spline, color = spline),
-            linetype = 2) +
-  # Итоговая сглаживающая функция
-  geom_line(aes(y = predicted), color = "red", linewidth = 1.2) +
-  labs(title = "Сглаживающие сплайны \n(привыедены все сплайна)",
-       x = "x", y = "y")
-
-plot_grid(Pl1, Pl2)
-
-##### GAMM для сов
-
-Owls$FoodTreatment <- factor(Owls$FoodTreatment)
-Owls$Nest <- factor(Owls$Nest)
-Owls$SexParent <- factor(Owls$SexParent)
-
-
-# Модель, когда сглаживающая функция общая для двух полов родителей
-Mod_gam_1 <- gam(NCalls ~ s(ArrivalTime, bs = "cr") + SexParent * FoodTreatment + s(Nest, bs = "re"), offset(logBroodSize), method = "REML", family = "nb", data = Owls)
-
-
-# Модель, когда сглаживающая функция подбирается отдельно для каждого пола родителей
-Mod_gam_2 <- gam(NCalls ~ s(ArrivalTime, by = SexParent, bs = "cr") + SexParent * FoodTreatment + s(Nest, bs = "re"), offset(logBroodSize), method = "REML", family = "nb", data = Owls)
-AIC(Mod_gam_1, Mod_gam_2)
-
-library(gratia)
-
-appraise(Mod_gam_2)
-
-summary(Mod_gam_2)
-
-draw(Mod_gam_2, parametric = T)
-
-
-
-
 

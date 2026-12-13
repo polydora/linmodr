@@ -1,0 +1,943 @@
+---
+title: "Смешанные линейные модели<br/>для счетных данных"
+subtitle: "Линейные модели..."
+author: Наталья\ Арбузова, Вадим\ Хайтов, Валентина\ Домашкина, Анастасия\ Лянгузова, Юта\ Тамберг, Марина\ Варфоломеева
+institute: "Кафедра Зоологии беспозвоночных, СПбГУ"
+format:
+  revealjs:
+    width: 1600
+    height: 1080
+    code-block-height: 800px
+    embed-resources: true
+    slide-number: true
+    code-line-numbers: true
+    incremental: false
+    title-slide-attributes:
+      data-background-color: "#7ea9b9"
+      data-state: "inverse"
+    df-print: default
+    logo: assets/Linmod_logo.gif
+    theme: default
+    css:
+      - assets/my_styles_2026.css
+---
+
+```{r setup}
+#| include: false
+#| cache: false
+#| purl: false
+#| fig.showtext: true
+source("assets/xaringan_setup.R")
+
+# http://tachyons.io/docs/
+# https://roperzh.github.io/tachyons-cheatsheet/
+
+# library(renderthis)
+# to_pdf(from = "17_GLMM_count.html",
+#        to = "17_GLMM_count.pdf",
+#        complex_slides = TRUE, partial_slides = TRUE)
+```
+
+```{r libs}
+#| include: false
+#| warning: false
+library("tidyverse")
+library("cowplot")
+library("ggplot2")
+theme_set(theme_bw(base_size = 20))
+```
+
+```{r setup1}
+#| include: false
+#| cache: false
+#| purl: false
+options(knitr.kable.NA = '')
+source("support_linmodr.R")
+```
+
+## Вы узнаете
+
+- Как анализировать данные, в которых зависимая переменная - счетная величина, и есть случайные факторы
+
+### Вы сможете
+
+- Построить линейные модели с пуассоновским и отрицательным биномиальным распределением отклика
+- Сможете проверить смешанные модели на избыточность дисперсии
+- Научитесь проверять наличие нелинейных паттернов в остатках
+
+
+# Cмешанные модели для счетных данных {.center background-color="#7ea9b9" data-state="inverse"}
+
+
+## От чего зависит призывный крик совят?
+
+27 семейств сов в западной Швейцарии наблюдали с июня по август 1997. 
+
+
+:::: {.columns}
+::: {.column width="60%"}
+
+<img src="images/owls.jpg" width="800">   
+
+<small><a href="https://flic.kr/p/66jqtt">Young Barn Owls in Tree Nest</a> by Hunter Desportes on Flickr</small>
+
+:::
+
+
+::: {.column width="40%"}
+
+В день наблюдений совятам либо давали дополнительную подкормку (сытые), либо забирали остатки пищи из гнезда (голодные). 
+
+Оба варианта манипуляций использовали в каждом из гнезд в случайном порядке. 
+
+С 21:30 до 5:30 утра записывали звуки и видео.
+
+:::
+::::
+
+
+::: {.pull-down}
+
+Данные из [Roulin & Bersier 2007](https://doc.rero.ch/record/8836/files/bersier_nbo.pdf), пример из кн. Zuur et al., 2007
+
+Roulin, A. and Bersier, L.F., 2007. Nestling barn owls beg more intensely in the presence of their mother than in the presence of their father. Animal Behaviour, 74(4), pp.1099-1106.
+
+:::
+
+
+## От чего зависит призывный крик совят?
+
+![Схема эксперимента Roulin & Bersier (2007)](images/Owls_experimental_design.png)
+
+- `SiblingNegotiation` --- число звуков в течение 15 минут до прибытия родителя  
+- `FoodTreatment` --- сытые или голодные
+- `SexParent` --- пол родителя  
+- `ArrivalTime` --- время прибытия родителя  
+- `Nest` --- гнездо  
+
+
+## Знакомство с данными
+
+```{r}
+Owls <- read.delim("data/Roulin_Bersier_2007_Owls.csv")
+str(Owls)
+# SiblingNegotiation - число криков совят - заменим на более короткое название
+Owls$NCalls <- Owls$SiblingNegotiation
+# Число пропущенных значений
+sum(!complete.cases(Owls))
+```
+
+
+## Есть ли выбросы?
+
+```{r dot-plots}
+#| tidy: false
+library(ggplot2); library(cowplot); theme_set(theme_bw(base_size = 16))
+gg_dot <- ggplot(Owls, aes(y = 1:nrow(Owls))) + 
+  geom_point(colour = "steelblue")
+
+plot_grid(gg_dot + aes(x = NCalls),
+          gg_dot + aes(x = ArrivalTime), nrow = 1)
+```
+
+
+::: {.fragment}
+
+
+- Выбросов нет
+
+:::
+
+
+## Различаются ли гнезда?
+
+```{r NCalls-by-Nest}
+ggplot(Owls, aes(x = Nest, y = NCalls)) + geom_boxplot() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+::: {.fragment}
+
+
+- Гнезд много, они различаются. Можно и нужно учесть как случайный эффект
+
+:::
+
+
+## Сколько наблюдений в каждом гнезде?
+
+```{r}
+table(Owls$Nest)
+```
+
+
+::: {.fragment}
+
+
+- Хорошо, что наблюдений в каждом гнезде много. Только в двух по четыре - не очень.
+
+:::
+
+
+## Отклик --- счетная переменная
+
+```{r NCalls-hist}
+ggplot(Owls, aes(x = NCalls)) + 
+  geom_histogram(binwidth = 1, fill = "steelblue", colour = "black")
+```
+
+
+::: {.fragment}
+
+
+Напоминает скорее распределение Пуассона, чем отрицательное биномиальное (т.к. нет длинного правого хвоста)
+
+
+:::
+
+::: {.fragment}
+
+
+```{r}
+mean(Owls$NCalls == 0) # доля нулей
+```
+
+:::
+
+
+## Какого размера выводки в гнездах?
+
+Это нужно учесть, потому что чем больше выводок, тем больше птенцов будут разговаривать, тем больше будет значение отклика `Owls$NCalls`.
+
+```{r BroodSize-by-Nest}
+#| fig-height: 3
+range(Owls$BroodSize)
+
+ggplot(Owls, aes(x = Nest, y = BroodSize)) + 
+  stat_summary(geom = "bar", fun.y = mean, fill = "steelblue") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+::: {.fragment}
+
+
+- Выводки разные. В пуассоновской glmer() это можно откорректировать при помощи offset (это предиктор с фиксированным угловым коэффициентом = 1). Сделаем offset(logBroodSize).
+
+:::
+
+
+## Может быть есть взаимодействие?
+
+```{r interaction-plot}
+#| fig-width: 6
+ggplot(Owls) + 
+  stat_summary(aes(x = FoodTreatment, y = NCalls, colour = SexParent), 
+               fun.data = "mean_cl_boot", position = position_dodge(width = 0.2))
+```
+
+
+::: {.fragment}
+
+
+- Похоже, что может быть взаимодействие, но не понятно значимое ли.
+
+:::
+
+
+## Когда орут птенцы?
+
+```{r owls-all}
+#| fig-height: 7
+#| fig-width: 12
+#| echo: false
+ggplot(Owls, aes(x = ArrivalTime, y = NCalls,
+                   colour = FoodTreatment, fill = FoodTreatment)) +
+  geom_bar(stat = "identity") + 
+  facet_grid(FoodTreatment + SexParent ~ Nest) + 
+  theme_bw(base_size = 10) +
+  theme(legend.position = "bottom", 
+        axis.text.x = element_text(angle = 90, hjust = 1))
+```
+
+
+::: {.fragment}
+
+
+- Птенцы больше орут, если голодали прошлой ночью. 
+- И, возможно, орут перед прилетом самцов (?)
+
+:::
+
+
+## Код для графика
+
+```{r}
+#| ref.label: owls-all
+#| eval: false
+#| purl: false
+```
+
+
+## Коллинеарность
+
+
+```{r}
+#| R.options: !expr list(digits=5)
+M0 <- lm(NCalls ~ SexParent + FoodTreatment + ArrivalTime, data = Owls)
+library(car)
+vif(M0)
+```
+
+
+::: {.fragment}
+
+
+- ок
+
+:::
+
+
+# Смешанная линейная модель с пуассоновским распределением остатков {.center background-color="#7ea9b9" data-state="inverse"}
+
+
+## Линейная модель с пуассоновским распределением остатков
+
+$NCalls \sim Poisson(\mu_{ij})$  --- отклик подчиняется распределению Пуассона с параметром $\mu$
+
+$E(NCalls_{ij}) = \mu_{ij}$, $var(NCalls_{ij}) = \mu_{ij}$
+
+$ln(\mu_{ij}) = \eta_{ij}$  --- функция связи --- логарифм
+
+$\begin{array}{l}\eta_{ij} = \beta_0 + \beta_{1}SexParentM_{ij} + \beta_{2}FoodTreatmentS_{ij} + \beta_{3}ArrivalTime_{ij} + \\ + \beta_{4} SexParentM_{ij} FoodTreatmentS_{ij} + \beta_{5}SexParentM_{ij}ArrivalTime_{ij} + \\ + log(BroodSize_{i}) + a_{i} \end{array}$
+
+- $a_{i}\sim N(0, \sigma^2_{Nest})$ --- случайный эффект гнезда (intercept)
+- $i$ --- гнездо
+- $j$ --- наблюдение
+
+
+## Подберем линейную модель с пуассоновским распределением остатков
+
+```{r}
+#| warning: false
+#| message: false
+library(lme4)
+M1 <- glmer(NCalls ~ SexParent * FoodTreatment +
+              SexParent * ArrivalTime + 
+              offset(logBroodSize) + (1 | Nest), 
+            family = "poisson", data = Owls)
+```
+
+Смешанная модель с распределением Пуассона не сходится. Один из возможных вариантов выхода --- стандартизация предикторов.
+
+
+## Стандартизируем непрерывные предикторы
+
+У нас только один непрерывный предиктор
+
+```{r}
+Owls$ArrivalTime_std <- (Owls$ArrivalTime - mean(Owls$ArrivalTime)) /
+  sd(Owls$ArrivalTime)
+
+M1 <- glmer(NCalls ~ SexParent * FoodTreatment + 
+              SexParent * ArrivalTime_std +
+              offset(logBroodSize) + (1 | Nest), 
+            family = "poisson", data = Owls)
+```
+
+Эта модель сходится
+
+
+## Задание 1
+
+Проверьте модель M1 на избыточность дисперсии вручную.
+
+### Подсказка:
+
+Показатель сверхдисперсии --- это соотношение суммы квадратов Пирсоновских остатков и числа степеней свободы.
+
+Поскольку сумма квадратов Пирсоновских остатков подчиняется хи-квадрат распределению, можно его использовать для проверки статистической значимости отклонений.
+
+
+## Избыточность дисперсии (Overdispersion)
+
+Для начала разберемся, как это считать вручную
+
+```{r}
+#| purl: false
+R_M1 <- resid(M1, type = "pearson") # Пирсоновские остатки
+N <- nrow(Owls) # Объем выборки
+p <- length(fixef(M1)) + 1# Число параметров (не забудьте сл. эффект!)
+df <- (N - p) # число степеней свободы
+overdispersion <- sum(R_M1^2) /df  # во сколько раз var(y) > E(y)
+overdispersion
+pchisq(sum(R_M1^2), df = df, lower.tail = FALSE)
+```
+
+
+::: {.fragment}
+
+
+- Избыточность дисперсии.
+
+:::
+
+
+## Избыточность дисперсии при помощи готовых функций
+
+```{r}
+#| purl: false
+# ## Проверка на сверхдисперсию
+overdisp_fun <- function(model) {
+  rdf <- df.residual(model)  # Число степеней свободы N - p
+  if (any(class(model) == 'negbin')) rdf <- rdf - 1 ## учитываем k в NegBin GLMM
+  rp <- residuals(model,type='pearson') # Пирсоновские остатки
+  Pearson.chisq <- sum(rp^2) # Сумма квадратов остатков, подчиняется Хи-квадрат распределению
+  prat <- Pearson.chisq/rdf  # Отношение суммы квадратов остатков к числу степеней свободы
+  pval <- pchisq(Pearson.chisq, df=rdf, lower.tail=FALSE) # Уровень значимости
+  c(chisq=Pearson.chisq,ratio=prat,rdf=rdf,p=pval)        # Вывод результатов
+}
+
+overdisp_fun(M1)
+
+library(performance)
+check_overdispersion(M1)
+```
+
+
+## Почему здесь могла быть избыточность дисперсии?
+
+
+::: {.fragment}
+
+
+- Отскакивающие значения  --> убрать
+
+- Пропущены ковариаты или взаимодействия предикторов  --> добавить
+
+- Наличие внутригрупповых корреляций (нарушение независимости выборок)  --> другие случайные эффекты?
+
+- Нелинейная взаимосвязь между ковариатами и зависимой переменной  --> GAMM
+
+- Неверно подобрана связывающая функция  --> заменить
+
+- Количество нулей больше, чем предсказывает распределение Пуассона (Zero 
+inflation)     --> ZIP
+
+- Просто большая дисперсия? --> NB
+
+:::
+
+
+## График остатков
+
+```{r M1-resid}
+#| fig-width: 10
+M1_diag <- data.frame(Owls,
+                      .fitted = predict(M1, type = "response"),
+                      .pears_resid = residuals(M1, type = "pearson"))
+
+gg_resid <- ggplot(M1_diag, aes(x = .fitted, y = .pears_resid, 
+                       colour = FoodTreatment)) + 
+  geom_point() + 
+  facet_grid(SexParent ~ FoodTreatment)
+gg_resid
+```
+
+
+::: {.fragment}
+
+
+- Есть большие остатки
+
+:::
+
+
+## Есть ли еще какие-то паттерны в остатках?
+
+В этом датасете есть переменная `ArrivalTime`, отражающая время. На графике зависимости остатков от такой переменной можно поискать нелинейные паттерны.
+
+```{r M1-resid-spline}
+#| fig-height: 5
+#| fig-width: 10
+gg_resid %+% aes(x = ArrivalTime) + geom_smooth(method = "loess")
+```
+
+
+::: {.fragment}
+
+
+- Есть намек на нелинейность. Возможно, нужен GAMM
+
+:::
+
+
+## Проверяем, есть ли нелинейный паттерн в остатках
+
+
+:::: {.columns}
+::: {.column width="70%"}
+
+```{r}
+#| tidy.opts: !expr list(width = 50)
+library(mgcv)
+nonlin1 <- gam(.pears_resid ~ s(ArrivalTime), 
+               data = M1_diag)
+summary(nonlin1)
+```
+
+:::
+
+
+::: {.column width="30%" .fragment}
+
+```{r M1-resid-gam}
+#| fig-width: 6
+#| fig-height: 4
+#| fig-align: right
+#| tidy.opts: !expr list(width = 50)
+# сплайн на графике
+plot(nonlin1)
+# горизонтальная линия
+abline(h = 0, lty = 2)
+```
+
+::: {.fragment}
+
+
+::: {.pull-down}
+
+- Совершенно точно нужен GAMM. Но продолжим с GLMM
+
+:::
+:::
+::::
+
+:::
+
+
+# Смешанная линейная модель с отрицательным биномиальным распределением остатков {.center background-color="#7ea9b9" data-state="inverse"}
+
+
+## У нас была сверхдисперсия. Пробуем NB GLMM
+
+$NCalls_{ij} \sim NegBin(\mu_{ij}, k)$  --- отклик подчиняется отрицательному биномиальному распределению с параметрами $\mu$ и $k$
+
+$E(NCalls_{ij}) = \mu_{ij}$, $var(NCalls_{ij}) = \mu_{ij} + \mu^2_{ij} / k$
+
+$ln(\mu_{ij}) = \eta_{ij}$  --- функция связи --- логарифм
+
+$\begin{array}{l}\eta_{ij} = \beta_0 + \beta_{1}SexParentM_{ij} + \beta_{2}FoodTreatmentS_{ij} + \beta_{3}ArrivalTime_{ij} + \\ + \beta_{4} SexParentM_{ij} FoodTreatmentS_{ij} + \beta_{5}SexParentM_{ij}ArrivalTime_{ij} + \\+ log(BroodSize_{i}) + a_{i} \end{array}$
+
+- $a_{i}\sim N(0, \sigma^2_{Nest})$ --- случайный эффект гнезда (intercept)
+- $i$ --- гнездо
+- $j$ --- наблюдение
+
+
+## Подберем NB GLMM
+
+```{r NB-GLMM}
+M2 <- glmer.nb(NCalls ~ SexParent * FoodTreatment + 
+                 SexParent * ArrivalTime_std + 
+                 offset(logBroodSize) + (1 | Nest), 
+               data = Owls)
+# # Если эта модель вдруг не сходится, есть обходной маневр. 
+# Можно попробовать заранее определить k  при помощи внутренней функции. 
+# В lme4 параметр k называется theta
+th <- lme4:::est_theta(M1)
+M2.1 <- update(M1, family = negative.binomial(theta=th))
+bind_rows(fixef(M2), fixef(M2.1))
+```
+
+
+## Задание 2
+
+Проверьте модель с отрицательным биномиальным распределением отклика 
+
+- на избыточность дисперсии
+- наличие паттернов в остатках
+- нелинейность паттернов в остатках
+
+
+## Избыточность дисперсии (Overdispersion)
+
+```{r}
+#| purl: false
+R_M2 <- resid(M2, type = "pearson") # Пирсоновские остатки
+N <- nrow(Owls) # Объем выборки
+p <- length(fixef(M2)) + 1 + 1  # Число параметров (Не забудьте сл.эффект и k)
+df <- (N - p) # число степеней свободы
+overdispersion <- sum(R_M2^2) /df  # во сколько раз var(y) > E(y)
+overdispersion
+pchisq(sum(R_M2^2), df = df, lower.tail = FALSE)
+```
+
+
+::: {.fragment}
+
+
+- Хорошо.
+
+:::
+
+
+## Диагностика отр. биномиальной модели
+
+```{r M2-resid}
+#| fig-width: 6
+M2_diag <- data.frame(Owls,
+                      .fitted = predict(M2, type = "response"),
+                      .pears_resid = residuals(M2, type = "pearson"))
+gg_resid <- ggplot(M2_diag, aes(x = .fitted, y = .pears_resid, 
+                                colour = FoodTreatment)) + 
+  geom_point() + 
+  facet_grid(SexParent ~ FoodTreatment)
+gg_resid
+```
+
+
+::: {.fragment}
+
+
+- Есть большие остатки.
+
+:::
+
+
+## Есть ли еще какие-то паттерны в остатках?
+
+Может быть паттерны в остатках исчезли от того, что мы использовали другую GLMM?
+
+```{r M2-resid-spline}
+#| fig-height: 5
+#| fig-width: 10
+gg_resid %+% aes(x = ArrivalTime) + geom_smooth(method = 'loess')
+```
+
+
+::: {.fragment}
+
+
+- Подозрительно. Возможно, нужен GAMM
+
+:::
+
+
+## Проверяем, есть ли нелинейные паттерны
+
+
+:::: {.columns}
+::: {.column width="60%"}
+
+```{r}
+#| tidy.opts: !expr list(width = 50)
+#| purl: false
+nonlin2 <- gam(.pears_resid ~ s(ArrivalTime), 
+               data = M2_diag)
+summary(nonlin2)
+```
+
+:::
+
+
+::: {.column width="40%" .fragment}
+
+```{r M2-resid-gam}
+#| fig-height: 6
+#| fig-align: right
+#| tidy.opts: !expr list(width = 50)
+#| purl: false
+plot(nonlin2) 
+abline(h = 0)
+```
+::: {.fragment}
+
+
+::: {.pull-down}
+
+- Совершенно точно нужен GAMM. Но продолжим с GLMM
+
+:::
+:::
+::::
+
+:::
+:::
+::::
+
+
+:::
+
+
+# Подбор оптимальной модели {.center background-color="#7ea9b9" data-state="inverse"}
+
+
+## При желании модель можно упростить
+
+
+::: {style="max-height: 22em; overflow-y: auto;"}
+
+```{r}
+summary(M2)
+```
+
+:::
+
+
+## Задание 3
+
+Попробуйте упростить модель M2
+
+
+## Можно ли что-то выкинуть
+
+```{r}
+#| purl: false
+drop1(M2, test = "Chi")
+```
+
+
+::: {.fragment}
+
+
+- Если выкинуть взаимодействия, модель не станет хуже
+
+:::
+
+
+## Выкидываем одно взаимодействие
+
+```{r}
+#| purl: false
+M3 <- update(M2, .~.-SexParent:ArrivalTime_std)
+drop1(M3, test = "Chisq")
+```
+
+
+::: {.fragment}
+
+
+- теперь можно выкинуть второе
+
+:::
+
+
+## Выкидываем второе взаимодействие
+
+```{r}
+#| purl: false
+M4 <- update(M3, .~.-SexParent:FoodTreatment)
+drop1(M4, test = "Chisq")
+```
+
+
+::: {.fragment}
+
+
+- теперь можно выкинуть пол родителя
+
+:::
+
+
+## Финальная модель
+
+```{r}
+#| purl: false
+M5 <- update(M4, .~.-SexParent)
+drop1(M5, test = "Chisq")
+```
+
+
+::: {.fragment}
+
+
+- это финальная модель
+
+:::
+
+
+## Второй способ подбора оптимальной модели --- AIC
+
+```{r}
+#| purl: false
+AIC(M2, M3, M4, M5)
+```
+
+
+## Модель изменилась. Нужно повторить диагностику
+
+Избыточность дисперсии (Overdispersion)
+
+```{r}
+R_M5 <- resid(M5, type = "pearson") # Пирсоновские остатки
+N <- nrow(Owls) # Объем выборки
+p <- length(fixef(M5)) + 1 + 1  # Число параметров в модели
+df <- (N - p) # число степеней свободы
+overdispersion <- sum(R_M5^2) /df  # во сколько раз var(y) > E(y)
+overdispersion
+pchisq(sum(R_M5^2), df = df, lower.tail = FALSE)
+```
+
+
+::: {.fragment}
+
+
+- Хорошо.
+
+:::
+
+
+## Диагностика отр. биномиальной модели
+
+```{r M5-resid}
+M5_diag <- data.frame(Owls,
+                      .fitted <- predict(M5, type = "response"),
+                      .pears_resid <- residuals(M5, type = "pearson"))
+gg_resid <- ggplot(M5_diag, aes(x = .fitted, y = .pears_resid, 
+                                colour = FoodTreatment)) + 
+  geom_point() + 
+  facet_grid(SexParent ~ FoodTreatment)
+gg_resid
+```
+
+
+::: {.fragment}
+
+
+- Есть большие остатки
+
+:::
+
+
+## Есть ли еще какие-то паттерны в остатках?
+
+Может быть паттерны в остатках исчезли от того, что мы использовали другую GLMM?
+
+```{r M5-resid-spline}
+#| fig-height: 5
+#| fig-width: 10
+gg_resid %+% aes(x = ArrivalTime) + geom_smooth(method = "loess")
+```
+
+
+::: {.fragment}
+
+
+- Подозрительно. Возможно, нужен GAMM
+
+:::
+
+
+## Проверяем, есть ли нелинейные паттерны
+
+
+:::: {.columns}
+::: {.column width="60%"}
+
+```{r}
+#| tidy.opts: !expr list(width = 50)
+nonlin5 <- gam(.pears_resid ~ s(ArrivalTime), 
+               data = M5_diag)
+summary(nonlin5)
+```
+
+:::
+
+
+::: {.column width="40%"}
+
+```{r M5-resid-gam}
+#| fig-height: 6
+#| fig-align: right
+#| tidy.opts: !expr list(width = 50)
+plot(nonlin5) 
+abline(h = 0)
+```
+::: {.fragment}
+
+
+::: {.pull-down}
+
+- Совершенно точно нужен GAMM
+- Но мы продолжим в целях обучения
+
+:::
+:::
+::::
+
+:::
+
+
+# Представление результатов {.center background-color="#7ea9b9" data-state="inverse"}
+
+
+## Финальная GLMM, которую мы получили, выглядит так
+
+- $NCalls_{ij} \sim NegBin(\mu_{ij}, k)$  --- отклик подчиняется отрицательному биномиальному распределению с параметрами $\mu$ и $k$
+- $E(NCalls_{ij}) = \mu_{ij}$, $var(NCalls_{ij}) = \mu_{ij} + \mu^2_{ij} / k$
+- $ln(\mu_{ij}) = \eta_{ij}$  --- функция связи логарифм
+- $\begin{array}{l}\eta_{ij} = \beta_0 + \beta_{2}FoodTreatmentS_{ij} + \beta_{3}ArrivalTime_{ij} + \\ + log(BroodSize_{i}) + a_{i} \end{array}$
+
+- $a_{i}\sim N(0, \sigma^2_{Nest})$ --- случайный эффект гнезда (intercept)
+- $i$ --- гнездо
+- $j$ --- наблюдение
+
+
+## Готовим данные для графика модели
+
+```{r}
+library(dplyr)
+NewData <- Owls %>% group_by(FoodTreatment) %>% 
+  do(data.frame(ArrivalTime_std = seq(min(.$ArrivalTime_std),  
+                                       max(.$ArrivalTime_std), 
+                                       length = 100)))
+NewData$ArrivalTime <- NewData$ArrivalTime_std * sd(Owls$ArrivalTime) + 
+  mean(Owls$ArrivalTime)
+```
+
+
+## Предсказания и ошибки
+
+```{r}
+# Модельная матрица
+X <- model.matrix(~ FoodTreatment + ArrivalTime_std, data = NewData)
+# К предсказанным значениям нужно прибавить офсет. 
+# Мы будем делать предсказания для среднего размера выводка.
+# В масштабе функции связи
+NewData$fit_eta <- X %*% fixef(M5) + log(mean(Owls$BroodSize))
+NewData$SE_eta <- sqrt(diag(X %*% vcov(M5) %*% t(X)))
+# В масштабе отклика
+NewData$fit_mu <- exp(NewData$fit_eta)
+NewData$lwr <- exp(NewData$fit_eta - 2 * NewData$SE_eta)
+NewData$upr <- exp(NewData$fit_eta + 2 * NewData$SE_eta)
+```
+
+
+## График предсказанных значений
+
+```{r owls-pred}
+ggplot() + 
+  geom_point(data = Owls, aes(x = ArrivalTime, y = NCalls), colour = "steelblue") + 
+  geom_ribbon(data = NewData, aes(x = ArrivalTime,  ymax = upr,  ymin = lwr),
+              alpha = 0.3) + 
+  geom_line(data = NewData,  aes(x = ArrivalTime, y = fit_mu, 
+                                 group = FoodTreatment)) + 
+  facet_wrap(~ FoodTreatment)
+```
+
+
+
+## Take-home messages
+
+- В случае счетных зависимых переменных (неотрицательных целочисленных величин) применяются модели, основанные на распределении Пуассона или отрицательном биномиальном распределении.
+
+- При проверке на избыточность дисперсии таких смешанных линейных моделей, нужно учитывать дополнительные параметры: дисперсию связанную со случайными факторами, и параметр тета для отрицательного биномиального распределения
+
+- Нелинейные паттерны в остатках иногда могут быть причиной избыточности дисперсии.
+
+
+## Дополнительные ресурсы
+
+- Crawley, M.J. (2007). The R Book (Wiley).
+- Zuur, A.F., Ieno, E.N., Walker, N., Saveliev, A.A., and Smith, G.M. (2009). Mixed Effects Models and Extensions in Ecology With R (Springer).

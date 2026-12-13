@@ -317,17 +317,17 @@ install.packages("gratia")
 ```
 
 
-<!-- - Код:
+- Код:
     + [17_GLMM_count_code.R](17_GLMM_count_code.R)
     + Задание [17_GLMM_count_Ants_practice.R](17_GLMM_count_Ants_practice.R)
 
-+ Решение [17_GLMM_count_Ants_practice_solution.R](17_GLMM_count_Ants_practice_solution.R)
+<!-- + Решение [17_GLMM_count_Ants_practice_solution.R](17_GLMM_count_Ants_practice_solution.R) -->
 
 - Данные:
     + [Roulin_Bersier_2007_Owls.csv](data/Roulin_Bersier_2007_Owls.csv)
     + [Morris_2015_Ants.xlsx](data/Morris_2015_Ants.xlsx)
 
-- [Ссылка на видео с хорошим объяснением GAM](https://www.youtube.com/watch?v=sgw4cu8hrZM) -->
+<!-- - [Ссылка на видео с хорошим объяснением GAM](https://www.youtube.com/watch?v=sgw4cu8hrZM) -->
 
 
 

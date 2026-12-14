@@ -55,6 +55,12 @@ gg_dot <- ggplot(Owls, aes(y = 1:nrow(Owls))) +
 plot_grid(gg_dot + aes(x = NCalls),
           gg_dot + aes(x = ArrivalTime), nrow = 1)
 
+library(ggplot2); library(cowplot); theme_set(theme_bw(base_size = 16))
+gg_dot <- ggplot(Owls, aes(y = 1:nrow(Owls))) +
+  geom_point(colour = "steelblue")
+
+plot_grid(gg_dot + aes(x = NCalls),
+          gg_dot + aes(x = ArrivalTime), nrow = 1)
 # ## Различаются ли гнезда?
 ggplot(Owls, aes(x = Nest, y = NCalls)) + geom_boxplot() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
@@ -146,6 +152,9 @@ M1 <- glmer(NCalls ~ SexParent * FoodTreatment +
 # отклонений.
 
 # Вручную
+Epirson <- resid(M1, type = "pearson")
+df_Owls <- nrow(Owls) - (length(fixef(M1)) + 1)
+Overdispersion_M1 <- sum(Epirson^2) / df_Owls
 
 
 # С помощью overdisp_fun()
@@ -180,7 +189,7 @@ gg_resid <- ggplot(M1_diag, aes(x = .fitted, y = .pears_resid,
   geom_point() +
   facet_grid(SexParent ~ FoodTreatment)
 
-gg_resid + geom_hline(yintercept = 0)
+gg_resid + geom_hline(yintercept = 0) + geom_smooth()
 
 
 # ## Есть ли еще какие-то паттерны в остатках?
@@ -189,7 +198,7 @@ gg_resid %+% aes(x = ArrivalTime) + geom_smooth(method = "loess")+
 
 
 # ## Проверяем, есть ли нелинейный паттерн в остатках
-
+http://127.0.0.1:20656/graphics/plot_zoom_png?width=2115&height=1112
 library(mgcv)
 
 nonlin1 <- gam(.pears_resid ~ s(ArrivalTime),
@@ -224,7 +233,9 @@ bind_rows(fixef(M2), fixef(M2.1))
 # - нелинейность паттернов в остатках
 
 # Сначала ручками
-
+Epirson2 <- resid(M2, type = "pearson")
+df_Owls2 <- nrow(Owls) - (length(fixef(M2)) + 1 +1)
+Overdispersion_M2 <- sum(Epirson2^2) / df_Owls2
 
 
 overdisp_fun(M2)
@@ -269,6 +280,18 @@ summary(M2)
 # Попробуйте упростить модель M2
 
 drop1(M2, test = "Chi")
+summary(M2)
+
+
+M3 <- update(M2, .~. - SexParent:ArrivalTime_std)
+
+drop1(M3, test = 'Chi')
+
+M4 <- update(M3, .~. - SexParent:FoodTreatment)
+drop1(M4, test = 'Chi')
+
+M5 <- update(M4, .~. - SexParent)
+drop1(M5, test = 'Chi')
 
 
 

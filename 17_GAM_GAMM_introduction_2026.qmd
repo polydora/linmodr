@@ -1,0 +1,278 @@
+---
+title: "Очень краткое введение в обобщенные аддитивные модели (Generalized additive models)"
+subtitle: "Линейные модели..."
+author: Вадим\ Хайтов, Валентина\ Домашкина, Анастасия\ Лянгузова, Наталья\ Арбузова, Юта\ Тамберг, Марина\ Варфоломеева
+institute: "Кафедра Зоологии беспозвоночных, СПбГУ"
+format:
+  revealjs:
+    width: 1600
+    height: 1080
+    code-block-height: 700px
+    embed-resources: true
+    self-contained-math: true 
+    slide-number: true
+    code-line-numbers: true
+    incremental: false
+    title-slide-attributes:
+      data-background-color: "#7ea9b9"
+      data-state: "inverse"
+    df-print: default
+    logo: assets/Linmod_logo.gif
+    theme: default
+    css:
+      - assets/my_styles_2026.css
+execute:
+  cache: false
+  echo: true
+---
+
+```{r libs, include=FALSE, warning=FALSE}
+library("tidyverse")
+library("cowplot")
+library("ggplot2")
+library("gridExtra") 
+theme_set(theme_bw(base_size = 20))
+```
+
+```{r setup1, include=FALSE, cache=FALSE, purl=FALSE}
+options(knitr.kable.NA = '')
+```
+
+```{r}
+#| echo: false
+#| 
+Owls <- read.delim("data/Roulin_Bersier_2007_Owls.csv")
+Owls$NCalls <- Owls$SiblingNegotiation
+```
+
+
+## Очень краткое введение в GAM и GAMM {.center .inverse}
+
+## Симулированный пример
+
+::: {.columns}
+::: {.column width="50%"}
+::: {.small}
+```{r}
+set.seed(12345)
+x <- seq(0, pi * 2, 0.1)
+sin_x <- sin(x)
+y <- sin_x + rnorm(n = length(x), mean = 0, sd = sd(sin_x / 2))
+df <- data.frame(x, y)
+df$mu <- sin_x
+
+Pl_init <-
+  ggplot(df, aes(x, y)) +
+  geom_point() +
+  geom_line(aes(y = mu), color = "blue")
+```
+:::
+:::
+
+::: {.column width="50%"}
+```{r}
+Pl_init
+```
+:::
+:::
+
+## Принцип аддитивных моделей
+
+GAM — это метод, в котором влияние предикторов отражается с помощью сглаживающих функций (smoother): $f$.
+
+Влияние предиктора описывается *базовым* сплайном вида
+
+$$
+f(x) = b_0 + b_1x + b_2x^2 + b_3x^3
+$$
+
+(*At!* Есть много других видов базовых функций)
+
+Итоговый сплайн "сшивается" из локальных сплайнов, расположенных вокруг узлов (равномерно распределённые вдоль OX точки). Каждый "локальный" сплайн имеет свои собственные коэффициенты.
+
+![](images/GAM_cubic_spline.png)
+
+## Принцип аддитивных моделей
+
+Можно подобрать несколько "сшитых" сплайнов так, что финальная модель будет иметь следующий вид
+
+$$
+y_i = f(x_i) + \varepsilon_i
+$$
+
+где
+
+$$
+f(x) = \sum{(b_j(x) \times \beta_j)}
+$$
+
+
+## Чем больше базисных функций — тем гибче кривая
+
+::: {.columns}
+::: {.column width="50%"}
+**Мало базисных функций ($k$ мало)**
+
+- Кривая слишком гладкая
+- Можно пропустить реальные особенности
+- Риск **недообучения** (underfitting)
+:::
+
+::: {.column width="50%"}
+**Много базисных функций ($k$ велико)**
+
+- Кривая слишком гибкая
+- Начинает "ловить" шум
+- Риск **переобучения** (overfitting)
+:::
+:::
+
+. . .
+
+Компромисс регулируется **штрафом за шероховатость** (smoothing penalty): модель штрафуется за слишком извилистую $f(x)$. Сила штрафа подбирается автоматически путем кросс-валидации.
+
+Анализ остатков позволяет выявить какие-то проблемы!
+
+
+
+## Запись аддитивной модели в R
+
+```{r}
+library(mgcv)
+library(gratia)
+
+Mod <- gam(y ~ s(x, bs = "cr"), method = "REML", data = df)
+
+Pl_mod <-
+  draw(Mod, residuals = TRUE)
+
+library(cowplot)
+plot_grid(Pl_init, Pl_mod)
+```
+
+## Принцип аддитивных моделей
+
+Итоговая сглаживающая функция — сумма нескольких подобранных сплайнов, умноженных на соответствующие коэффициенты
+
+```{r fig.width=12, echo=FALSE}
+model_matrix <- predict(Mod, type = "lpmatrix")
+predicted <- model_matrix[,1:3] %*% coef(Mod)[1:3]
+
+# Создаем датафрейм для ggplot
+plot_data <- data.frame(
+  x = df$x,
+  y = df$y,
+  predicted = as.numeric(predicted)
+)
+
+# Создаем датафрейм для сплайнов (исключаем intercept)
+spline_data <- as.data.frame(model_matrix[, -1])  # исключаем первый столбец (intercept)
+spline_data$x <- df$x
+spline_data_long <- spline_data %>%
+  pivot_longer(cols = -x, names_to = "spline", values_to = "value")
+
+# Строим график
+Pl1 <-
+  ggplot(plot_data, aes(x = x)) +
+  # Исходные данные
+  geom_point(aes(y = y), alpha = 0.7) +
+  # Множество подобранных сплайнов
+  geom_line(data = spline_data_long[spline_data_long$spline %in% c("s(x).1", "s(x).2"), ],
+            aes(y = value, group = spline, color = spline),
+            linetype = 2) +
+  # Итоговая сглаживающая функция
+  geom_line(aes(y = predicted), color = "red", linewidth = 1.2) +
+  labs(title = "Сглаживающие сплайны \n(только два первых сплайна)",
+       x = "x", y = "y")
+
+
+model_matrix <- predict(Mod, type = "lpmatrix")
+predicted <- model_matrix %*% coef(Mod)
+
+# Создаем датафрейм для ggplot
+plot_data <- data.frame(
+  x = df$x,
+  y = df$y,
+  predicted = as.numeric(predicted)
+)
+
+# Создаем датафрейм для сплайнов (исключаем intercept)
+spline_data <- as.data.frame(model_matrix[, -1])  # исключаем первый столбец (intercept)
+spline_data$x <- df$x
+spline_data_long <- spline_data %>%
+  pivot_longer(cols = -x, names_to = "spline", values_to = "value")
+
+
+
+Pl2 <-
+  ggplot(plot_data, aes(x = x)) +
+  # Исходные данные
+  geom_point(aes(y = y), alpha = 0.7) +
+  # Множество подобранных сплайнов
+  geom_line(data = spline_data_long,
+            aes(y = value, group = spline, color = spline),
+            linetype = 2) +
+  # Итоговая сглаживающая функция
+  geom_line(aes(y = predicted), color = "red", linewidth = 1.2) +
+  labs(title = "Сглаживающие сплайны \n(приведены все сплайны)",
+       x = "x", y = "y")
+
+plot_grid(Pl1, Pl2)
+```
+
+## Совы и GAMM
+
+```{r}
+Owls$FoodTreatment <- factor(Owls$FoodTreatment)
+Owls$Nest <- factor(Owls$Nest)
+Owls$SexParent <- factor(Owls$SexParent)
+
+# Модель, когда сглаживающая функция общая для двух полов родителей
+Mod_gam_1 <- gam(NCalls ~ s(ArrivalTime, bs = "cr") + SexParent * FoodTreatment + s(Nest, by = SexParent, bs = "re"), offset(logBroodSize), method = "REML", family = "nb", data = Owls)
+
+# Модель, когда сглаживающая функция подбирается отдельно для каждого пола родителей
+Mod_gam_2 <- gam(NCalls ~ s(ArrivalTime, by = SexParent, bs = "cr") + SexParent * FoodTreatment + s(Nest, by = SexParent, bs = "re"), offset(logBroodSize), method = "REML", family = "nb", data = Owls)
+
+AIC(Mod_gam_1, Mod_gam_2)
+```
+
+## Диагностика модели
+
+```{r fig.width=9, fig.height=7}
+library(gratia)
+
+appraise(Mod_gam_2)
+```
+
+
+
+
+## Результаты {.smaller}
+
+<div style="height: 600px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #ccc; padding: 10px; background-color: #f9f9f9;">
+```{r}
+summary(Mod_gam_2)
+```
+
+</div>
+
+**edf** (effective degrees of freedom, эффективные степени свободы) в GAM — это простой способ понять, насколько «извилистой» получилась сглаженная кривая для конкретного предиктора.
+
+**Ref.df** (reference degrees of freedom) — это техническая величина, которая нужна только для расчёта p-value в `summary()`. В отличие от edf, её не нужно интерпретировать как характеристику формы кривой.
+
+Если **edf** близко к **Ref.df**, это сигнал, что вы задали слишком маленький параметр k (максимальное число базисных функций) и модели не хватило свободы, чтобы описать реальную кривую.
+
+## Визуализация модели
+
+```{r fig.width=9, fig.height=7}
+draw(Mod_gam_2, parametric = TRUE)
+```
+
+
+
+## Дополнительные ресурсы
+
+- Zuur, A.F., Ieno, E.N., Walker, N., Saveliev, A.A., and Smith, G.M. (2009). Mixed Effects Models and Extensions in Ecology With R (Springer).
+
+- Zuur, A. F. (2012). A beginner's guide to generalized additive models with R (pp. 1-206). Newburgh: Highland Statistics Limited.
+

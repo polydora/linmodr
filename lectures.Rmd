@@ -340,16 +340,16 @@ install.packages("blmeco")
 ```
 
 
-<!-- - Презентация: [18_GLMM_binary.pdf](18_GLMM_binary.pdf) -->
+<!-- - Презентация: [18_GLMM_binary_2026.html](18_GLMM_binary_2026.html) -->
 
 <!-- - Старая презентация, в которой есть разбор самостоятельной работы про балянусов: [15_GLMM_binary_old_presentaton.html](15_GLMM_binary_old_presentaton.html) -->
 
 
 
-<!-- - Код: [18_GLMM_binary_code.R](18_GLMM_binary_code.R)
+- Код: [18_GLMM_binary_code.R](18_GLMM_binary_code_2026.R)
 - Данные:
     + [aster_mussel_full.csv](data/aster_mussel_full.csv)
     + [aster_mussel.csv](data/aster_mussel.csv)
     + [myt_gen_morph.csv](data/myt_gen_morph.csv)
     + [Yakovis2.csv](data/Yakovis2.csv)
-    + [Finch_Malaria](data/Finch_Plasmodium.xlsx) -->
+    + [Finch_Malaria](data/Finch_Plasmodium.xlsx) 
